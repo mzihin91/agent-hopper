@@ -1,0 +1,3 @@
+*.png
+!preview.png
+node_modules/

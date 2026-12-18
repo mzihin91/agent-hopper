@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.mzihin91.agent-relay",
+  "name": "Agent Relay",
+  "version": "1.0.0",
+  "author": "mzihin91",
+  "license": "MIT",
+  "description": "Tracks the active AI agent subscription account's 5-hour and weekly usage on the bar, and switches between your signed-in Claude, Codex, or Grok accounts so the one whose weekly limit resets soonest is used first and a spent 5-hour window hands over to the next.",
+  "kinds": ["service", "bar-widget"],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Agent Relay",
+    "description": "Active account, 5-hour and weekly usage, and time to each reset, color coded by how close each is to its limit. Auto-switches between subscription accounts.",
+    "category": "AI",
+    "aliases": ["agent-relay", "agent-usage", "account-switcher", "claude-accounts"],
+    "allowMultiple": false,
+    "defaultSection": "center",
+    "defaults": {
+      "provider": "claude",
+      "autoSwitch": true,
+      "exhaustedAt": 100,
+      "warnAt": 60,
+      "criticalAt": 85,
+      "refreshMinutes": 5
+    },
+    "schema": [
+      {
+        "key": "provider",
+        "type": "enum",
+        "label": "Agent",
+        "options": ["claude", "codex", "grok"],
+        "defaultValue": "claude",
+        "description": "Whose subscription accounts to track and switch. Accounts are the ones Omarchy keeps (omarchy agent account list)."
+      },
+      {
+        "key": "autoSwitch",
+        "type": "boolean",
+        "label": "Switch accounts automatically",
+        "defaultValue": true,
+        "description": "Use the account whose weekly limit resets soonest; move on when its 5-hour limit runs out, and back once it resets."
+      },
+      {
+        "key": "exhaustedAt",
+        "type": "integer",
+        "label": "Treat a limit as used up at (%)",
+        "min": 50,
+        "max": 100,
+        "step": 1,
+        "defaultValue": 100
+      },
+      {
+        "key": "warnAt",
+        "type": "integer",
+        "label": "Warning color from (%)",
+        "min": 1,
+        "max": 98,
+        "step": 1,
+        "defaultValue": 60
+      },
+      {
+        "key": "criticalAt",
+        "type": "integer",
+        "label": "Urgent color from (%)",
+        "min": 2,
+        "max": 100,
+        "step": 1,
+        "defaultValue": 85
+      },
+      {
+        "key": "refreshMinutes",
+        "type": "integer",
+        "label": "Check usage every (minutes)",
+        "min": 0,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 5,
+        "description": "Runs Omarchy's own usage collector for this agent, which asks the provider for the latest limits. 0 turns it off and relies on the Agents widget's refresh."
+      }
+    ]
+  }
+}

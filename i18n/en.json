@@ -1,0 +1,47 @@
+{
+  "noData": "No %1 usage yet",
+  "noData.hint": "Sign in from the Agents panel, or run omarchy agent account add",
+  "noService": "Showing usage only: this bar can't reach Agent Relay's service, so it won't switch accounts.",
+
+  "tooltip.short": "5-hour: %1, resets in %2",
+  "tooltip.shortNoReset": "5-hour: %1",
+  "tooltip.weekly": "Weekly: %1, resets in %2",
+  "tooltip.weeklyNoReset": "Weekly: %1",
+  "tooltip.signIn": "Signed out: sign in again from the Agents panel",
+  "tooltip.autoOn": "Auto-switch on",
+  "tooltip.autoOff": "Auto-switch off",
+  "tooltip.hold": "Staying on this account until it runs out",
+  "tooltip.hint": "Click for accounts · Right-click to refresh",
+
+  "duration.days": "%1d %2h",
+  "duration.hours": "%1h %2m",
+  "duration.minutes": "%1m",
+
+  "popup.title": "%1 accounts",
+  "popup.refresh": "Refresh",
+  "popup.refreshing": "Refreshing…",
+  "popup.col.account": "Account",
+  "popup.col.short": "5h",
+  "popup.col.weekly": "Wk",
+  "popup.col.shortReset": "5h",
+  "popup.col.weeklyReset": "Wk",
+  "popup.col.used": "Used",
+  "popup.col.resetsIn": "Resets in",
+  "popup.signIn": "Signed out",
+  "popup.pickHint": "Click an account to move new sessions to it.",
+  "popup.single": "Only one account is signed in. Add another from the Agents panel to switch between them.",
+  "popup.auto": "Auto-switch",
+  "popup.autoHint": "Uses the account whose weekly limit resets soonest. When its 5-hour limit runs out, moves to the next one, and moves back once it resets.",
+  "popup.hold": "Staying on %1 until it runs out.",
+  "popup.resume": "Resume auto-switch",
+
+  "switching": "Switching to %1…",
+  "last.ok": "%1 · %2 → %3 · %4",
+  "last.failed": "%1 · couldn't switch to %2",
+
+  "reason.short-exhausted": "5-hour limit reached",
+  "reason.weekly-exhausted": "Weekly limit reached",
+  "reason.sign-in": "Signed out",
+  "reason.nearer-weekly": "Weekly limit resets sooner",
+  "reason.manual": "Picked by hand"
+}
