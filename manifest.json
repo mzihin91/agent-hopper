@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "mzihin91",
   "license": "MIT",
-  "description": "Tracks the active AI agent subscription account's 5-hour and weekly usage on the bar, and switches between your signed-in Claude, Codex, or Grok accounts so the one whose weekly limit resets soonest is used first and a spent 5-hour window hands over to the next.",
+  "description": "Tracks the active AI agent subscription account's 5-hour and weekly usage on the bar. Optionally switches between your signed-in Claude, Codex, or Grok accounts so the one whose weekly limit resets soonest is used first and a spent 5-hour window hands over to the next.",
   "kinds": ["service", "bar-widget"],
   "entryPoints": {
     "service": "Service.qml",
@@ -13,14 +13,14 @@
   },
   "barWidget": {
     "displayName": "Agent Relay",
-    "description": "Active account, 5-hour and weekly usage, and time to each reset, color coded by how close each is to its limit. Auto-switches between subscription accounts.",
+    "description": "Active account, 5-hour and weekly usage, and time to each reset, color coded by how close each is to its limit. Can auto-switch between subscription accounts (off by default).",
     "category": "AI",
     "aliases": ["agent-relay", "agent-usage", "account-switcher", "claude-accounts"],
     "allowMultiple": false,
     "defaultSection": "center",
     "defaults": {
       "provider": "claude",
-      "autoSwitch": true,
+      "autoSwitch": false,
       "exhaustedAt": 100,
       "warnAt": 60,
       "criticalAt": 85,
@@ -39,8 +39,8 @@
         "key": "autoSwitch",
         "type": "boolean",
         "label": "Switch accounts automatically",
-        "defaultValue": true,
-        "description": "Use the account whose weekly limit resets soonest; move on when its 5-hour limit runs out, and back once it resets."
+        "defaultValue": false,
+        "description": "Off by default. When on, use the account whose weekly limit resets soonest; move on when its 5-hour limit runs out, and back once it resets."
       },
       {
         "key": "exhaustedAt",

@@ -17,7 +17,7 @@ var PROVIDER_NAMES = { claude: "Claude", codex: "Codex", grok: "Grok" }
 
 var DEFAULTS = {
   provider: "claude",
-  autoSwitch: true,
+  autoSwitch: false,
   exhaustedAt: 100,
   warnAt: 60,
   criticalAt: 85,

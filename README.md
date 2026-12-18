@@ -3,8 +3,8 @@
 An Omarchy shell plugin that keeps an eye on your AI agent subscription and
 passes the baton between accounts. The bar shows the account new sessions are
 using, how much of its 5-hour and weekly limits is gone, and how long until
-each resets. With more than one account signed in, it switches between them
-for you.
+each resets. With more than one account signed in, it can also switch between
+them for you once you turn that on.
 
 ```
 mzi │ 68% 20% │ 42 5D
@@ -34,7 +34,15 @@ and Grok (`omarchy agent account list`). It switches with
 `omarchy agent account use`, the same command the Agents panel uses, so
 Omarchy moves the sign-in and shows its usual notification.
 
-The rule:
+Automatic switching is **off** after install: until you turn it on, Agent
+Relay only shows usage and switches only when you click an account in the
+popup. Turn it on with the **Auto-switch** toggle in the popup, or:
+
+```bash
+omarchy bar set io.github.mzihin91.agent-relay autoSwitch true --json
+```
+
+Once it is on, the rule:
 
 1. Of the accounts that still have room, use the one whose **weekly limit
    resets soonest**. Its unused allowance is the first to expire.
@@ -104,7 +112,7 @@ Omarchy screen that edits bar widget settings.
 | Key | Default | Meaning |
 |---|---|---|
 | `provider` | `claude` | Which agent's accounts to track: `claude`, `codex`, or `grok` |
-| `autoSwitch` | `true` | Switch accounts automatically |
+| `autoSwitch` | `false` | Switch accounts automatically |
 | `exhaustedAt` | `100` | Percentage at which a limit counts as used up (50–100) |
 | `warnAt` | `60` | Warning color from this percentage |
 | `criticalAt` | `85` | Urgent color from this percentage |
