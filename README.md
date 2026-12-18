@@ -80,7 +80,7 @@ accounts (`omarchy agent account`).
 From its git repository:
 
 ```bash
-omarchy plugin add <git-url-of-this-repository>
+omarchy plugin add https://github.com/mzihin91/agent-relay.git
 omarchy plugin enable io.github.mzihin91.agent-relay
 ```
 
