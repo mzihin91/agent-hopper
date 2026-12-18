@@ -1,7 +1,7 @@
 {
   "noData": "No %1 usage yet",
   "noData.hint": "Sign in from the Agents panel, or run omarchy agent account add",
-  "noService": "Showing usage only: this bar can't reach Agent Relay's service, so it won't switch accounts.",
+  "noService": "Showing usage only: this bar can't reach Agent Hopper's service, so it won't switch accounts.",
 
   "tooltip.short": "5-hour: %1, resets in %2",
   "tooltip.shortNoReset": "5-hour: %1",

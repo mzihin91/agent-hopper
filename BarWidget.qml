@@ -4,15 +4,15 @@ import qs.Commons as Commons
 import qs.Ui as Ui
 import "Model.js" as Model
 
-// Agent Relay on the bar: the active account's first three characters, its
+// Agent Hopper on the bar: the active account's first three characters, its
 // 5-hour and weekly usage, and the time until each resets, every part tinted
 // by how close it is to its limit. Click for every account and the
 // auto-switch toggle; right-click to refresh.
 Ui.BarWidget {
   id: root
-  moduleName: "io.github.mzihin91.agent-relay"
+  moduleName: "io.github.mzihin91.agent-hopper"
 
-  readonly property string pluginId: "io.github.mzihin91.agent-relay"
+  readonly property string pluginId: "io.github.mzihin91.agent-hopper"
   // Lets the bar say when a fullscreen window covers it.
   readonly property bool acceptsUnderFullscreen: true
 

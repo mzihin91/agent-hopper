@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Model.js" as Model
 
-// The engine behind Agent Relay. It reads the usage record Omarchy's own
+// The engine behind Agent Hopper. It reads the usage record Omarchy's own
 // collectors keep for one provider, ticks the clock the countdowns read,
 // refreshes the record every few minutes, and, when canSwitch is set, moves
 // new sessions to the account Model.chooseTarget picks.
@@ -87,7 +87,7 @@ Item {
   function parse(content) {
     const text = String(content || "")
     if (text.length > root.maxRecordBytes) {
-      console.warn("agent-relay: ignoring oversized usage record", root.recordPath)
+      console.warn("agent-hopper: ignoring oversized usage record", root.recordPath)
       text = ""
     }
     // Every collector run stamps updatedAt even when nothing changed.
@@ -98,7 +98,7 @@ Item {
       try {
         next = JSON.parse(text)
       } catch (e) {
-        console.warn("agent-relay: ignoring unreadable usage record", root.recordPath)
+        console.warn("agent-hopper: ignoring unreadable usage record", root.recordPath)
         next = null
       }
     }
@@ -147,7 +147,7 @@ Item {
       waitForEnd: true
       onStreamFinished: {
         const message = String(text || "").trim()
-        if (message !== "") console.warn("agent-relay: usage update:", message.slice(0, 400))
+        if (message !== "") console.warn("agent-hopper: usage update:", message.slice(0, 400))
       }
     }
   }
@@ -169,7 +169,7 @@ Item {
       } else if (Date.now() - root.pendingSince < root.pendingTimeoutMs) {
         return
       } else {
-        console.warn("agent-relay: switch to", root.pendingTarget, "never showed up in the usage record")
+        console.warn("agent-hopper: switch to", root.pendingTarget, "never showed up in the usage record")
         root.block(root.pendingTarget)
         root.pendingTarget = ""
       }
@@ -217,7 +217,7 @@ Item {
     root.pendingSince = now
     root.lastSwitchAt = now
     root.lastSwitch = { at: now, from: root.activeId, to: id, reason: String(reason || ""), ok: true }
-    console.info("agent-relay: switching", root.provider, "from", root.activeId || "?", "to", id, "(" + reason + ")")
+    console.info("agent-hopper: switching", root.provider, "from", root.activeId || "?", "to", id, "(" + reason + ")")
     // argv, never a shell string: the id is validated, and stays literal.
     switchProcess.command = ["omarchy-agent-account-use", root.provider, id]
     switchProcess.running = true
@@ -229,7 +229,7 @@ Item {
     running: false
     onExited: function(exitCode) {
       if (exitCode !== 0) {
-        console.warn("agent-relay: omarchy-agent-account-use exited with", exitCode)
+        console.warn("agent-hopper: omarchy-agent-account-use exited with", exitCode)
         const failed = root.lastSwitch
         if (failed) {
           root.lastSwitch = { at: failed.at, from: failed.from, to: failed.to, reason: failed.reason, ok: false }
@@ -243,7 +243,7 @@ Item {
       waitForEnd: true
       onStreamFinished: {
         const message = String(text || "").trim()
-        if (message !== "") console.warn("agent-relay: account use:", message.slice(0, 400))
+        if (message !== "") console.warn("agent-hopper: account use:", message.slice(0, 400))
       }
     }
   }

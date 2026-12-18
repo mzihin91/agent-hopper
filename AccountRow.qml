@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// One account in Agent Relay's popup. Everything it shows arrives ready-made
+// One account in Agent Hopper's popup. Everything it shows arrives ready-made
 // in `row` as flat fields (see BarWidget.accountRows), so it reads nothing from outside
 // itself, and a click comes back out through `picked`.
 Rectangle {

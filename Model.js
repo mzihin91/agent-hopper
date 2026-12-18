@@ -1,6 +1,6 @@
 .pragma library
 
-// Pure helpers for Agent Relay. Nothing here touches QML, files or processes:
+// Pure helpers for Agent Hopper. Nothing here touches QML, files or processes:
 // Tracker.qml feeds in the usage record and the clock, and tests/model.test.mjs
 // runs the same functions under node.
 //

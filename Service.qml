@@ -10,7 +10,7 @@ Tracker {
   // Injected by the shell: the capability-scoped facade for this plugin.
   property var shell: null
 
-  readonly property string pluginId: "io.github.mzihin91.agent-relay"
+  readonly property string pluginId: "io.github.mzihin91.agent-hopper"
 
   // Widgets hand over the settings the bar gave them; before any widget has,
   // the plugin's own entry in the bar layout stands in.
