@@ -64,6 +64,7 @@ Item {
   readonly property int retryAfterFailureMs: 300000
   // A real record is a few KB, even with several accounts; this is ample.
   readonly property int maxRecordBytes: 256 * 1024
+  readonly property int readDeadlineMs: 3000
 
   onRecordPathChanged: {
     root.record = null
@@ -74,7 +75,8 @@ Item {
     Qt.callLater(root.readRecord)
   }
   Component.onCompleted: root.readRecord()
-  onAutoSwitchChanged: if (autoSwitch) Qt.callLater(root.evaluate)
+  // Turning switching on weighs it after a fresh read, not on the copy held.
+  onAutoSwitchChanged: if (autoSwitch) Qt.callLater(root.readRecord)
   // Once the saved setting catches up with an override, the setting rules.
   onSettingsChanged: {
     if (autoOverride !== -1 && settings.autoSwitch === (autoOverride === 1)) autoOverride = -1
@@ -101,46 +103,87 @@ Item {
     }
     root.rereadRecord = false
     recordRead.readPath = root.recordPath
-    // argv, never a shell string. One byte past the cap is enough to tell
-    // the record is too large, and no more of it ever reaches the shell.
-    recordRead.command = ["head", "-c", String(root.maxRecordBytes + 1), "--", root.recordPath]
+    recordRead.timedOut = false
+    // Reads only a regular file, and stops one byte past the cap: no more
+    // of the record ever reaches the shell (see Model.readCommand).
+    recordRead.command = Model.readCommand(root.recordPath, root.maxRecordBytes)
     recordRead.running = true
+    readDeadline.restart()
   }
 
   Process {
     id: recordRead
     property string readPath: ""
+    property bool timedOut: false
     running: false
     stdout: StdioCollector {
       id: recordOut
       waitForEnd: true
     }
     // The output is complete by now: Quickshell ends the streams first.
-    // head fails when the record is missing, which reads as no record.
-    onExited: function(exitCode) {
+    // A read that ran past its deadline was already dealt with.
+    onExited: function(exitCode, exitStatus) {
+      readDeadline.stop()
       const current = recordRead.readPath === root.recordPath
-      if (current) {
-        if (exitCode === 0) root.parse(recordOut.text, recordOut.data.byteLength)
-        else root.parse("", 0)
-      }
+      if (current && !recordRead.timedOut)
+        root.finishRead(exitStatus === 0 ? exitCode : -1, recordOut.text, recordOut.data.byteLength)
       if (root.rereadRecord || !current) root.readRecord()
     }
   }
 
-  function parse(content, bytes) {
-    const read = Model.readRecord(content, bytes, root.maxRecordBytes, root.recordKey)
-    if (read.problem !== root.recordProblem) {
-      if (read.problem === "oversized")
-        console.warn("agent-hopper: ignoring usage record larger than", root.maxRecordBytes, "bytes:", root.recordPath)
-      else if (read.problem === "unreadable")
-        console.warn("agent-hopper: ignoring unreadable usage record", root.recordPath)
-      root.recordProblem = read.problem
+  // A read takes milliseconds. One still running at the deadline has stalled
+  // (a FIFO swapped in after the regular-file check, a hung filesystem):
+  // drop the record at once, so nothing acts on it, and kill the read.
+  Timer {
+    id: readDeadline
+    interval: root.readDeadlineMs
+    onTriggered: {
+      if (!recordRead.running) return
+      recordRead.timedOut = true
+      root.dropRecord("stalled")
+      recordRead.signal(9)
     }
-    if (!read.changed) return
-    // A rejected record leaves nothing behind: no accounts, so no switching.
-    root.recordKey = read.key
-    root.record = read.record
-    Qt.callLater(root.evaluate)
+  }
+
+  // Every read that ends on its own lands here. Only a read that succeeded,
+  // of the current record, goes on to automatic switching.
+  function finishRead(exitCode, content, bytes) {
+    const failure = Model.readFailure(exitCode)
+    if (failure !== "") {
+      root.dropRecord(failure)
+      return
+    }
+    const read = Model.readRecord(content, bytes, root.maxRecordBytes, root.recordKey)
+    root.report(read.problem)
+    if (read.changed) {
+      root.recordKey = read.key
+      root.record = read.record
+    }
+    if (root.record === null) return
+    root.now = Date.now()
+    root.evaluate()
+  }
+
+  // A record that can't be read leaves nothing behind: no accounts, so no
+  // switching until a read succeeds again.
+  function dropRecord(problem) {
+    root.report(problem === "missing" ? "" : problem)
+    root.recordKey = ""
+    root.record = null
+  }
+
+  // Warns once per kind of fault, not on every read.
+  function report(problem) {
+    if (problem === root.recordProblem) return
+    root.recordProblem = problem
+    const why = {
+      oversized: "larger than " + root.maxRecordBytes + " bytes",
+      unreadable: "not valid JSON",
+      notfile: "not a regular file",
+      stalled: "read stalled past " + root.readDeadlineMs + " ms",
+      failed: "read failed"
+    }
+    if (problem !== "") console.warn("agent-hopper: ignoring usage record (" + (why[problem] || problem) + "):", root.recordPath)
   }
 
   // ------------------------------------------------------------- clock
@@ -153,10 +196,10 @@ Item {
     onTriggered: {
       root.now = Date.now()
       // The collectors replace the record with an atomic mv; rearm the watch
-      // and reread in case it lost track of the new inode.
+      // and reread in case it lost track of the new inode. Switching is
+      // weighed once that read succeeds, never on the copy held now.
       recordWatch.reload()
       root.readRecord()
-      root.evaluate()
     }
   }
 
@@ -191,6 +234,7 @@ Item {
 
   // --------------------------------------------------------- switching
 
+  // Called only by finishRead, right after a successful read of the record.
   function evaluate() {
     const id = root.activeId
     if (id !== "" && id !== root.lastSeenActiveId) {
@@ -237,7 +281,7 @@ Item {
 
   function resumeAuto() {
     root.holdId = ""
-    Qt.callLater(root.evaluate)
+    Qt.callLater(root.readRecord)
   }
 
   function block(id) {

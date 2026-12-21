@@ -175,6 +175,28 @@ function account(raw, fallbackId) {
   }
 }
 
+// The reader Tracker.qml runs: argv for a fixed script, with the path and the
+// cap as its arguments, never spliced into it. Only a regular file is read,
+// since a FIFO or a device can block or never end, and head stops one byte
+// past the cap, enough to tell the record is too large. The check and the
+// open are apart, so Tracker.qml also kills a read that runs past its
+// deadline. Exit 3: not a regular file; 4: missing.
+var READ_SCRIPT = 'if [ -f "$1" ]; then exec head -c "$2" -- "$1"; elif [ -e "$1" ]; then exit 3; else exit 4; fi'
+
+function readCommand(path, maxBytes) {
+  return ["sh", "-c", READ_SCRIPT, "agent-hopper-read", String(path), String(maxBytes + 1)]
+}
+
+// What the reader's exit says: "" for a read that ran to the end, else why
+// the record can't be used. exitCode is -1 for a reader that was killed or
+// crashed.
+function readFailure(exitCode) {
+  if (exitCode === 0) return ""
+  if (exitCode === 3) return "notfile"
+  if (exitCode === 4) return "missing"
+  return "failed"
+}
+
 // Decides what one read of the usage record means. Tracker.qml reads at most
 // maxBytes + 1 bytes, so `bytes` above maxBytes is a record too large to
 // trust, and none of it is parsed. A record that is too large, not JSON or

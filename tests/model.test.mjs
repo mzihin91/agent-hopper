@@ -3,7 +3,10 @@
 // evaluate it in a fresh context to get at its functions.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, rmSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import vm from "node:vm"
 
 const source = readFileSync(new URL("../Model.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "")
@@ -258,4 +261,50 @@ test("finds its own entry in the bar layout", () => {
   const entry = M.findEntry({ layout: { right: [{ id: "other" }, { id: "me", warnAt: 70 }] } }, "me")
   assert.equal(entry.warnAt, 70)
   assert.equal(M.findEntry(null, "me"), null)
+})
+
+test("the reader reads only a regular file, and stops one byte past the cap", () => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-hopper-"))
+  try {
+    // A time limit on every run: a reader that blocks fails instead of hanging.
+    const run = (path, max = 1000) => {
+      const argv = M.readCommand(path, max)
+      const r = spawnSync(argv[0], argv.slice(1), { timeout: 3000 })
+      assert.equal(r.error, undefined, "the reader ended on its own")
+      return { failure: M.readFailure(r.status), bytes: r.stdout.length, text: r.stdout.toString() }
+    }
+    const good = join(dir, "claude.json")
+    writeFileSync(good, '{"accounts":[]}')
+    assert.deepEqual(run(good), { failure: "", bytes: 15, text: '{"accounts":[]}' })
+
+    const big = join(dir, "big.json")
+    writeFileSync(big, "x".repeat(5000))
+    assert.equal(run(big).bytes, 1001, "head stops one byte past the cap")
+
+    const fifo = join(dir, "fifo.json")
+    assert.equal(spawnSync("mkfifo", [fifo]).status, 0)
+    assert.equal(run(fifo).failure, "notfile", "a FIFO is never opened, so it can't block")
+    const toFifo = join(dir, "link.json")
+    symlinkSync(fifo, toFifo)
+    assert.equal(run(toFifo).failure, "notfile", "nor through a symlink")
+    mkdirSync(join(dir, "dir.json"))
+    assert.equal(run(join(dir, "dir.json")).failure, "notfile")
+    assert.equal(run("/dev/zero").failure, "notfile", "a device is never read")
+
+    assert.equal(run(join(dir, "missing.json")).failure, "missing")
+    const odd = join(dir, "it's $(touch pwned) a \"record\".json")
+    writeFileSync(odd, "{}")
+    assert.equal(run(odd).text, "{}", "the path is an argument, never part of the script")
+    assert.equal(spawnSync("test", ["-e", join(dir, "pwned")]).status, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("reader exits: only a clean exit is a usable read", () => {
+  assert.equal(M.readFailure(0), "")
+  assert.equal(M.readFailure(3), "notfile")
+  assert.equal(M.readFailure(4), "missing")
+  assert.equal(M.readFailure(1), "failed")
+  assert.equal(M.readFailure(-1), "failed", "killed or crashed")
 })
