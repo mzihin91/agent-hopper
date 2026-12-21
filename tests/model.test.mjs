@@ -188,6 +188,57 @@ test("untrusted record content is bounded and cleaned", () => {
   assert.equal(M.normalizeRecord([1, 2]).accounts.length, 0)
 })
 
+test("reading the record: an oversized one clears the copy held and is never parsed", () => {
+  const MAX = 1000
+  const good = JSON.stringify({ updatedAt: "2026-12-17T11:00:00Z", accounts: [rawAccount("a", { active: true }), rawAccount("b")] })
+  const first = M.readRecord(good, good.length, MAX, "")
+  assert.equal(first.changed, true)
+  assert.equal(first.problem, "")
+  assert.equal(M.normalizeRecord(first.record).multi, true)
+
+  // The read stops at MAX + 1 bytes, so what arrives is a cut-off prefix.
+  const big = M.readRecord(good.slice(0, 50), MAX + 1, MAX, first.key)
+  assert.equal(big.problem, "oversized")
+  assert.equal(big.changed, true, "the record held before is dropped")
+  assert.equal(big.record, null)
+  assert.equal(big.key, "")
+  assert.equal(M.normalizeRecord(big.record).multi, false, "nothing is left to switch between")
+
+  // Valid JSON over the limit is refused too, without being parsed.
+  const padded = JSON.stringify({ accounts: [rawAccount("a", { active: true }), rawAccount("b")], pad: "x".repeat(MAX) })
+  assert.equal(M.readRecord(padded, padded.length, MAX, "").problem, "oversized")
+  assert.equal(M.readRecord(padded, 0, MAX, "").problem, "oversized", "the text's length is a floor when no byte count is given")
+
+  const again = M.readRecord(good.slice(0, 50), MAX + 1, MAX, "")
+  assert.equal(again.changed, false, "already cleared: nothing new to do")
+  assert.equal(again.problem, "oversized")
+
+  const back = M.readRecord(good, good.length, MAX, "")
+  assert.equal(back.changed, true, "a record back under the limit is read again")
+  assert.equal(back.key, first.key)
+})
+
+test("reading the record: unchanged apart from updatedAt, unreadable, or missing", () => {
+  const MAX = 4096
+  const record = (stamp) => JSON.stringify({ updatedAt: stamp, accounts: [rawAccount("a", { active: true }), rawAccount("b")] })
+  const first = M.readRecord(record("2026-12-17T11:00:00Z"), 0, MAX, "")
+  const restamped = M.readRecord(record("2026-12-17T11:05:00Z"), 0, MAX, first.key)
+  assert.equal(restamped.changed, false)
+  assert.equal(restamped.key, first.key)
+
+  const broken = M.readRecord("{\"accounts\": [", 0, MAX, first.key)
+  assert.equal(broken.problem, "unreadable")
+  assert.equal(broken.changed, true)
+  assert.equal(broken.record, null)
+  assert.equal(M.readRecord("null", 0, MAX, "").problem, "unreadable")
+  assert.equal(M.readRecord("42", 0, MAX, "").problem, "unreadable")
+
+  const gone = M.readRecord("", 0, MAX, first.key)
+  assert.equal(gone.changed, true)
+  assert.equal(gone.problem, "", "a missing record isn't a fault: the collector may not have run yet")
+  assert.equal(M.readRecord("", 0, MAX, "").changed, false)
+})
+
 test("settings are validated", () => {
   const s = M.settingsFrom({ provider: "evil; rm", exhaustedAt: 5, warnAt: 90, criticalAt: 50, refreshMinutes: "abc", autoSwitch: "yes" })
   assert.equal(s.provider, "claude")

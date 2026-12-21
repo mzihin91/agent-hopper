@@ -28,6 +28,10 @@ Item {
 
   property var record: null
   property string recordKey: ""
+  // The last fault reported for the record, so a bad record warns only once.
+  property string recordProblem: ""
+  // A read was asked for while one ran; read once more when it ends.
+  property bool rereadRecord: false
   property real now: Date.now()
 
   readonly property var parsed: Model.normalizeRecord(record)
@@ -58,14 +62,18 @@ Item {
   readonly property int pendingTimeoutMs: 120000
   readonly property int switchCooldownMs: 60000
   readonly property int retryAfterFailureMs: 300000
-  readonly property int maxRecordBytes: 2 * 1024 * 1024
+  // A real record is a few KB, even with several accounts; this is ample.
+  readonly property int maxRecordBytes: 256 * 1024
 
   onRecordPathChanged: {
     root.record = null
     root.recordKey = ""
+    root.recordProblem = ""
     root.lastSeenActiveId = ""
     root.holdId = ""
+    Qt.callLater(root.readRecord)
   }
+  Component.onCompleted: root.readRecord()
   onAutoSwitchChanged: if (autoSwitch) Qt.callLater(root.evaluate)
   // Once the saved setting catches up with an override, the setting rules.
   onSettingsChanged: {
@@ -74,36 +82,64 @@ Item {
 
   // ------------------------------------------------------------ record
 
+  // Only watches. A FileView reads a file by allocating all of it at once,
+  // so this one never reads: with preload off, reload() just rearms the
+  // watch. The record itself is read by recordRead, which stops at the cap.
   FileView {
-    id: recordFile
+    id: recordWatch
     path: root.recordPath
+    preload: false
     watchChanges: true
     printErrors: false
-    onFileChanged: reload()
-    onLoaded: root.parse(text())
-    onLoadFailed: root.parse("")
+    onFileChanged: root.readRecord()
   }
 
-  function parse(content) {
-    const text = String(content || "")
-    if (text.length > root.maxRecordBytes) {
-      console.warn("agent-hopper: ignoring oversized usage record", root.recordPath)
-      text = ""
+  function readRecord() {
+    if (recordRead.running) {
+      root.rereadRecord = true
+      return
     }
-    // Every collector run stamps updatedAt even when nothing changed.
-    const key = text.replace(/"updatedAt"\s*:\s*"[^"]*"/, "")
-    if (key === root.recordKey) return
-    let next = null
-    if (text !== "") {
-      try {
-        next = JSON.parse(text)
-      } catch (e) {
-        console.warn("agent-hopper: ignoring unreadable usage record", root.recordPath)
-        next = null
+    root.rereadRecord = false
+    recordRead.readPath = root.recordPath
+    // argv, never a shell string. One byte past the cap is enough to tell
+    // the record is too large, and no more of it ever reaches the shell.
+    recordRead.command = ["head", "-c", String(root.maxRecordBytes + 1), "--", root.recordPath]
+    recordRead.running = true
+  }
+
+  Process {
+    id: recordRead
+    property string readPath: ""
+    running: false
+    stdout: StdioCollector {
+      id: recordOut
+      waitForEnd: true
+    }
+    // The output is complete by now: Quickshell ends the streams first.
+    // head fails when the record is missing, which reads as no record.
+    onExited: function(exitCode) {
+      const current = recordRead.readPath === root.recordPath
+      if (current) {
+        if (exitCode === 0) root.parse(recordOut.text, recordOut.data.byteLength)
+        else root.parse("", 0)
       }
+      if (root.rereadRecord || !current) root.readRecord()
     }
-    root.recordKey = next ? key : ""
-    root.record = next && typeof next === "object" ? next : null
+  }
+
+  function parse(content, bytes) {
+    const read = Model.readRecord(content, bytes, root.maxRecordBytes, root.recordKey)
+    if (read.problem !== root.recordProblem) {
+      if (read.problem === "oversized")
+        console.warn("agent-hopper: ignoring usage record larger than", root.maxRecordBytes, "bytes:", root.recordPath)
+      else if (read.problem === "unreadable")
+        console.warn("agent-hopper: ignoring unreadable usage record", root.recordPath)
+      root.recordProblem = read.problem
+    }
+    if (!read.changed) return
+    // A rejected record leaves nothing behind: no accounts, so no switching.
+    root.recordKey = read.key
+    root.record = read.record
     Qt.callLater(root.evaluate)
   }
 
@@ -116,9 +152,10 @@ Item {
     triggeredOnStart: true
     onTriggered: {
       root.now = Date.now()
-      // The collectors replace the record with an atomic mv; reread it in
-      // case the file watch lost track of the new inode.
-      recordFile.reload()
+      // The collectors replace the record with an atomic mv; rearm the watch
+      // and reread in case it lost track of the new inode.
+      recordWatch.reload()
+      root.readRecord()
       root.evaluate()
     }
   }
@@ -142,7 +179,7 @@ Item {
   Process {
     id: refreshProcess
     running: false
-    onExited: recordFile.reload()
+    onExited: root.readRecord()
     stderr: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -237,7 +274,7 @@ Item {
         }
         root.pendingTarget = ""
       }
-      recordFile.reload()
+      root.readRecord()
     }
     stderr: StdioCollector {
       waitForEnd: true

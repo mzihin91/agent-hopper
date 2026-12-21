@@ -175,6 +175,36 @@ function account(raw, fallbackId) {
   }
 }
 
+// Decides what one read of the usage record means. Tracker.qml reads at most
+// maxBytes + 1 bytes, so `bytes` above maxBytes is a record too large to
+// trust, and none of it is parsed. A record that is too large, not JSON or
+// gone clears the one held (record null, key ""), so switching never goes on
+// acting on an older copy. `key` is the text without its updatedAt stamp;
+// `changed` is false when that matches lastKey, the record already held.
+// `problem` is "", "oversized" or "unreadable".
+function readRecord(text, bytes, maxBytes, lastKey) {
+  var content = String(text || "")
+  var held = String(lastKey || "")
+  // A string has no more UTF-16 units than its UTF-8 bytes, so its length is
+  // a floor for the size should the caller's byte count be missing.
+  var size = Math.max(content.length, Number(bytes) || 0)
+  if (size > maxBytes) return { changed: held !== "", record: null, key: "", problem: "oversized" }
+  if (content === "") return { changed: held !== "", record: null, key: "", problem: "" }
+  // Every collector run stamps updatedAt even when nothing changed.
+  var key = content.replace(/"updatedAt"\s*:\s*"[^"]*"/, "")
+  if (key === held) return { changed: false, record: null, key: held, problem: "" }
+  var record = null
+  try {
+    record = JSON.parse(content)
+  } catch (e) {
+    record = null
+  }
+  if (!record || typeof record !== "object") {
+    return { changed: held !== "", record: null, key: "", problem: "unreadable" }
+  }
+  return { changed: true, record: record, key: key, problem: "" }
+}
+
 function normalizeRecord(record) {
   var empty = { accounts: [], activeId: "", multi: false }
   if (!record || typeof record !== "object" || Array.isArray(record)) return empty
